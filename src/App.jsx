@@ -1,122 +1,119 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useCallback, useEffect, useRef, useState } from 'react';
+import GameCanvas from './components/GameCanvas';
+import LoadingTipScreen from './components/LoadingTipScreen';
+import MissionPassed from './components/MissionPassed';
+import MobileControls from './components/MobileControls';
+import { soundEffects } from './utils/soundEffects';
 
-function App() {
-  const [count, setCount] = useState(0)
+export default function App() {
+  // Estados: LOADING -> ON_FOOT -> DRIVING -> ENTERED_TACON
+  const [phase, setPhase] = useState('LOADING');
+  const [canEnterCar, setCanEnterCar] = useState(false);
+  const [resetSignal, setResetSignal] = useState(0);
+
+  const controlsRef = useRef({
+    up: false,
+    left: false,
+    right: false,
+  });
+
+  const handleStartGame = useCallback(() => {
+    setCanEnterCar(false);
+    setPhase('ON_FOOT');
+  }, []);
+
+  const handleBoardCar = useCallback(() => {
+    if (phase !== 'ON_FOOT' || !canEnterCar) return;
+    setCanEnterCar(false);
+    setPhase('DRIVING');
+    soundEffects.playCarStart();
+  }, [phase, canEnterCar]);
+
+  const handleReachTacon = useCallback(() => {
+    setPhase('ENTERED_TACON');
+  }, []);
+
+  const handleRestart = useCallback(() => {
+    controlsRef.current = { up: false, left: false, right: false };
+    setCanEnterCar(false);
+    setResetSignal((prev) => prev + 1);
+    setPhase('ON_FOOT');
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      const key = e.key.toLowerCase();
+
+      if (key === 'w' || key === 'arrowup') {
+        controlsRef.current.up = true;
+      } else if (key === 'a' || key === 'arrowleft') {
+        controlsRef.current.left = true;
+      } else if (key === 'd' || key === 'arrowright') {
+        controlsRef.current.right = true;
+      } else if (key === 'e' || key === 'f') {
+        if (phase === 'ON_FOOT' && canEnterCar) {
+          e.preventDefault();
+          handleBoardCar();
+        }
+      }
+    };
+
+    const handleKeyUp = (e) => {
+      const key = e.key.toLowerCase();
+
+      if (key === 'w' || key === 'arrowup') {
+        controlsRef.current.up = false;
+      } else if (key === 'a' || key === 'arrowleft') {
+        controlsRef.current.left = false;
+      } else if (key === 'd' || key === 'arrowright') {
+        controlsRef.current.right = false;
+      }
+    };
+
+    const handleBlur = () => {
+      controlsRef.current = { up: false, left: false, right: false };
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('blur', handleBlur);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', handleBlur);
+    };
+  }, [phase, canEnterCar, handleBoardCar]);
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <main className="gta-app-shell">
+      {phase === 'LOADING' && (
+        <LoadingTipScreen onStartGame={handleStartGame} />
+      )}
 
-      <div className="ticks"></div>
+      {phase !== 'LOADING' && (
+        <GameCanvas
+          phase={phase}
+          resetSignal={resetSignal}
+          controlsRef={controlsRef}
+          onCanEnterCarChange={setCanEnterCar}
+          onBoardCar={handleBoardCar}
+          onReachTacon={handleReachTacon}
+        />
+      )}
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      {(phase === 'ON_FOOT' || phase === 'DRIVING') && (
+        <MobileControls
+          phase={phase}
+          canEnterCar={canEnterCar}
+          onEnterCar={handleBoardCar}
+          controlsRef={controlsRef}
+        />
+      )}
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+      {phase === 'ENTERED_TACON' && (
+        <MissionPassed onRestart={handleRestart} />
+      )}
+    </main>
+  );
 }
-
-export default App
